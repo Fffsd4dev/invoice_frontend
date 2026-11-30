@@ -1,3 +1,4 @@
+```yaml
 name: Deploy Frontend
 
 on:
@@ -10,6 +11,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+
       # ==========================================
       # CHECKOUT CODE
       # ==========================================
@@ -53,6 +55,8 @@ jobs:
       # ==========================================
       - name: Build Application
         run: |
+          set -e
+
           npm run build
 
           echo "===== BUILD CONTENTS ====="
@@ -96,11 +100,31 @@ jobs:
 
           echo "SSH private key is valid."
 
+          echo "===== CHECKING SSH PORT 21098 ====="
+
+          timeout 10 bash -c \
+            'echo >/dev/tcp/${{ secrets.SERVER_IP }}/21098' || {
+              echo "ERROR: SSH port 21098 is unreachable."
+              exit 1
+            }
+
+          echo "SSH port 21098 is reachable."
+
           echo "===== ADDING SERVER TO KNOWN HOSTS ====="
 
-          ssh-keyscan -p 21098 -H "${{ secrets.SERVER_IP }}" >> ~/.ssh/known_hosts 2>/dev/null
+          ssh-keyscan \
+            -T 15 \
+            -p 21098 \
+            -H "${{ secrets.SERVER_IP }}" \
+            >> ~/.ssh/known_hosts 2>/tmp/ssh_keyscan_error || {
+              echo "ERROR: Unable to retrieve SSH host key."
+              cat /tmp/ssh_keyscan_error
+              exit 1
+            }
 
           chmod 644 ~/.ssh/known_hosts
+
+          echo "SSH host key added successfully."
 
           echo "===== TESTING SSH AUTHENTICATION ====="
 
@@ -130,16 +154,13 @@ jobs:
 
               echo '===== BACKUP CURRENT RELEASE ====='
 
-              DEPLOY_PATH='/home/invoices.ffsdgroup.com/dist'
-              BACKUP_PATH='/home/invoices.ffsdgroup.com/dist_backup'
+              if [ -d /home/invoices.ffsdgroup.com/public_html ]; then
 
-              if [ -d \"\$DEPLOY_PATH\" ]; then
-
-                rm -rf \"\$BACKUP_PATH\"
+                rm -rf /home/invoices.ffsdgroup.com/public_html_backup
 
                 cp -a \
-                  \"\$DEPLOY_PATH\" \
-                  \"\$BACKUP_PATH\"
+                  /home/invoices.ffsdgroup.com/public_html \
+                  /home/invoices.ffsdgroup.com/public_html_backup
 
                 echo 'Backup created successfully.'
 
@@ -158,14 +179,14 @@ jobs:
         with:
           SSH_PRIVATE_KEY: ${{ secrets.SERVER_SSH_KEY }}
           REMOTE_HOST: ${{ secrets.SERVER_IP }}
-          REMOTE_PORT: "21098"
           REMOTE_USER: maypevcf
-          TARGET: "/home/invoices.ffsdgroup.com/dist/"
+          SSH_PORT: 21098
+          TARGET: "/home/invoices.ffsdgroup.com/public_html/"
           SOURCE: "dist/"
           ARGS: "-rlgoDzvc --delete"
           SCRIPT_BEFORE: |
             echo "===== PREPARING DEPLOYMENT ====="
-            mkdir -p /home/invoices.ffsdgroup.com/dist
+            mkdir -p /home/invoices.ffsdgroup.com/public_html
           SCRIPT_AFTER: |
             echo "===== FILE DEPLOYMENT COMPLETED ====="
 
@@ -184,7 +205,7 @@ jobs:
 
               echo '===== VERIFY DEPLOYMENT ====='
 
-              DEPLOY_PATH='/home/invoices.ffsdgroup.com/dist'
+              DEPLOY_PATH='/home/invoices.ffsdgroup.com/public_html'
 
               if [ ! -f \"\$DEPLOY_PATH/index.html\" ]; then
                 echo 'ERROR: index.html not found.'
@@ -216,13 +237,11 @@ jobs:
 
               echo '===== FIXING PERMISSIONS ====='
 
-              DEPLOY_PATH='/home/invoices.ffsdgroup.com/dist'
-
-              find \"\$DEPLOY_PATH\" \
+              find /home/invoices.ffsdgroup.com/public_html \
                 -type d \
                 -exec chmod 755 {} \;
 
-              find \"\$DEPLOY_PATH\" \
+              find /home/invoices.ffsdgroup.com/public_html \
                 -type f \
                 -exec chmod 644 {} \;
 
@@ -246,8 +265,8 @@ jobs:
             maypevcf@${{ secrets.SERVER_IP }} "
               echo '===== SERVER ROLLBACK ====='
 
-              BACKUP='/home/invoices.ffsdgroup.com/dist_backup'
-              CURRENT='/home/invoices.ffsdgroup.com/dist'
+              BACKUP='/home/invoices.ffsdgroup.com/public_html_backup'
+              CURRENT='/home/invoices.ffsdgroup.com/public_html'
 
               if [ -d \"\$BACKUP\" ]; then
 
@@ -281,7 +300,9 @@ jobs:
           else
             echo "======================================"
             echo "DEPLOYMENT FAILED"
+            echo "======================================"
             echo "Rollback was attempted if possible."
             echo "======================================"
             exit 1
           fi
+```
