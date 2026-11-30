@@ -82,7 +82,6 @@ jobs:
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
 
-          # Preserve multiline private key
           cat > ~/.ssh/deploy_key <<'EOF'
           ${{ secrets.SERVER_SSH_KEY }}
           EOF
@@ -93,7 +92,6 @@ jobs:
 
           if ! ssh-keygen -y -f ~/.ssh/deploy_key > /tmp/deploy_public_key 2>/tmp/ssh_key_error; then
             echo "ERROR: SSH private key is invalid."
-            echo "ssh-keygen output:"
             cat /tmp/ssh_key_error
             exit 1
           fi
@@ -140,6 +138,37 @@ jobs:
           echo "===== SSH AUTHENTICATION SUCCESSFUL ====="
 
       # ==========================================
+      # VERIFY HOSTING DIRECTORY
+      # ==========================================
+      - name: Verify Hosting Directory
+        run: |
+          ssh \
+            -p 21098 \
+            -i ~/.ssh/deploy_key \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            maypevcf@${{ secrets.SERVER_IP }} '
+              set -e
+
+              DEPLOY_PATH="/home/maypevcf/invoices.ffsdgroup.com"
+
+              echo "===== VERIFYING CPANEL DIRECTORY ====="
+
+              if [ ! -d "$DEPLOY_PATH" ]; then
+                echo "ERROR: Hosting directory does not exist."
+                exit 1
+              fi
+
+              if [ ! -w "$DEPLOY_PATH" ]; then
+                echo "ERROR: Hosting directory is not writable."
+                exit 1
+              fi
+
+              echo "Hosting directory exists and is writable."
+              ls -ld "$DEPLOY_PATH"
+            '
+
+      # ==========================================
       # BACKUP CURRENT RELEASE
       # ==========================================
       - name: Backup Current Release
@@ -152,39 +181,39 @@ jobs:
             maypevcf@${{ secrets.SERVER_IP }} "
               set -e
 
+              SOURCE='/home/maypevcf/invoices.ffsdgroup.com'
+              BACKUP='/home/maypevcf/invoices.ffsdgroup.com_backup'
+
               echo '===== BACKUP CURRENT RELEASE ====='
 
-              if [ -d /home/invoices.ffsdgroup.com/public_html ]; then
-
-                rm -rf /home/invoices.ffsdgroup.com/public_html_backup
-
-                cp -a \
-                  /home/invoices.ffsdgroup.com/public_html \
-                  /home/invoices.ffsdgroup.com/public_html_backup
-
+              if [ -d \"\$SOURCE\" ]; then
+                rm -rf \"\$BACKUP\"
+                cp -a \"\$SOURCE\" \"\$BACKUP\"
                 echo 'Backup created successfully.'
-
               else
-
-                echo 'No existing release found. Backup skipped.'
-
+                echo 'ERROR: Website directory does not exist.'
+                exit 1
               fi
             "
+
+      # ==========================================
       # DEPLOY FILES
       # ==========================================
       - name: Deploy Files
+        id: deploy
         uses: easingthemes/ssh-deploy@main
         with:
           SSH_PRIVATE_KEY: ${{ secrets.SERVER_SSH_KEY }}
           REMOTE_HOST: ${{ secrets.SERVER_IP }}
           REMOTE_USER: maypevcf
           REMOTE_PORT: 21098
-          TARGET: "/home/invoices.ffsdgroup.com/public_html/"
+          TARGET: "/home/maypevcf/invoices.ffsdgroup.com/"
           SOURCE: "dist/"
           ARGS: "-rlDzvc --delete"
           SCRIPT_BEFORE: |
             echo "===== PREPARING DEPLOYMENT ====="
-            mkdir -p /home/invoices.ffsdgroup.com/public_html
+            test -d /home/maypevcf/invoices.ffsdgroup.com
+            test -w /home/maypevcf/invoices.ffsdgroup.com
           SCRIPT_AFTER: |
             echo "===== FILE DEPLOYMENT COMPLETED ====="
 
@@ -203,7 +232,7 @@ jobs:
 
               echo '===== VERIFY DEPLOYMENT ====='
 
-              DEPLOY_PATH='/home/invoices.ffsdgroup.com/public_html'
+              DEPLOY_PATH='/home/maypevcf/invoices.ffsdgroup.com'
 
               if [ ! -f \"\$DEPLOY_PATH/index.html\" ]; then
                 echo 'ERROR: index.html not found.'
@@ -235,11 +264,13 @@ jobs:
 
               echo '===== FIXING PERMISSIONS ====='
 
-              find /home/invoices.ffsdgroup.com/public_html \
+              DEPLOY_PATH='/home/maypevcf/invoices.ffsdgroup.com'
+
+              find \"\$DEPLOY_PATH\" \
                 -type d \
                 -exec chmod 755 {} \;
 
-              find /home/invoices.ffsdgroup.com/public_html \
+              find \"\$DEPLOY_PATH\" \
                 -type f \
                 -exec chmod 644 {} \;
 
@@ -250,7 +281,7 @@ jobs:
       # ROLLBACK IF DEPLOYMENT FAILED
       # ==========================================
       - name: Rollback if Failed
-        if: failure()
+        if: steps.deploy.outcome == 'failure'
         continue-on-error: true
         run: |
           echo "===== ROLLBACK INITIATED ====="
@@ -261,18 +292,21 @@ jobs:
             -o IdentitiesOnly=yes \
             -o StrictHostKeyChecking=yes \
             maypevcf@${{ secrets.SERVER_IP }} "
+              set -e
+
               echo '===== SERVER ROLLBACK ====='
 
-              BACKUP='/home/invoices.ffsdgroup.com/public_html_backup'
-              CURRENT='/home/invoices.ffsdgroup.com/public_html'
+              BACKUP='/home/maypevcf/invoices.ffsdgroup.com_backup'
+              CURRENT='/home/maypevcf/invoices.ffsdgroup.com'
 
               if [ -d \"\$BACKUP\" ]; then
 
-                rm -rf \"\$CURRENT\"
+                find \"\$CURRENT\" \
+                  -mindepth 1 \
+                  -maxdepth 1 \
+                  -exec rm -rf {} \;
 
-                mv \
-                  \"\$BACKUP\" \
-                  \"\$CURRENT\"
+                cp -a \"\$BACKUP/.\" \"\$CURRENT/\"
 
                 echo 'Rollback completed successfully.'
 
@@ -299,7 +333,8 @@ jobs:
             echo "======================================"
             echo "DEPLOYMENT FAILED"
             echo "======================================"
-            echo "Rollback was attempted if possible."
+            echo "Check the failed step above."
+            echo "Rollback was attempted if deployment failed."
             echo "======================================"
             exit 1
           fi
