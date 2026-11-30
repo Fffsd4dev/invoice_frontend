@@ -170,8 +170,6 @@ jobs:
 
               fi
             "
-
-      # ==========================================
       # DEPLOY FILES
       # ==========================================
       - name: Deploy Files
@@ -180,10 +178,10 @@ jobs:
           SSH_PRIVATE_KEY: ${{ secrets.SERVER_SSH_KEY }}
           REMOTE_HOST: ${{ secrets.SERVER_IP }}
           REMOTE_USER: maypevcf
-          SSH_PORT: 21098
+          REMOTE_PORT: 21098
           TARGET: "/home/invoices.ffsdgroup.com/public_html/"
           SOURCE: "dist/"
-          ARGS: "-rlgoDzvc --delete"
+          ARGS: "-rlDzvc --delete"
           SCRIPT_BEFORE: |
             echo "===== PREPARING DEPLOYMENT ====="
             mkdir -p /home/invoices.ffsdgroup.com/public_html
