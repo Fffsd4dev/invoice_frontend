@@ -130,13 +130,16 @@ jobs:
 
               echo '===== BACKUP CURRENT RELEASE ====='
 
-              if [ -d /home/invoices.ffsdgroup.com/public_html ]; then
+              DEPLOY_PATH='/home/invoices.ffsdgroup.com/dist'
+              BACKUP_PATH='/home/invoices.ffsdgroup.com/dist_backup'
 
-                rm -rf /home/invoices.ffsdgroup.com/public_html_backup
+              if [ -d \"\$DEPLOY_PATH\" ]; then
+
+                rm -rf \"\$BACKUP_PATH\"
 
                 cp -a \
-                  /home/invoices.ffsdgroup.com/public_html \
-                  /home/invoices.ffsdgroup.com/public_html_backup
+                  \"\$DEPLOY_PATH\" \
+                  \"\$BACKUP_PATH\"
 
                 echo 'Backup created successfully.'
 
@@ -157,12 +160,12 @@ jobs:
           REMOTE_HOST: ${{ secrets.SERVER_IP }}
           REMOTE_PORT: "21098"
           REMOTE_USER: maypevcf
-          TARGET: "/home/invoices.ffsdgroup.com/public_html/"
+          TARGET: "/home/invoices.ffsdgroup.com/dist/"
           SOURCE: "dist/"
           ARGS: "-rlgoDzvc --delete"
           SCRIPT_BEFORE: |
             echo "===== PREPARING DEPLOYMENT ====="
-            mkdir -p /home/invoices.ffsdgroup.com/public_html
+            mkdir -p /home/invoices.ffsdgroup.com/dist
           SCRIPT_AFTER: |
             echo "===== FILE DEPLOYMENT COMPLETED ====="
 
@@ -181,7 +184,7 @@ jobs:
 
               echo '===== VERIFY DEPLOYMENT ====='
 
-              DEPLOY_PATH='/home/invoices.ffsdgroup.com/public_html'
+              DEPLOY_PATH='/home/invoices.ffsdgroup.com/dist'
 
               if [ ! -f \"\$DEPLOY_PATH/index.html\" ]; then
                 echo 'ERROR: index.html not found.'
@@ -213,11 +216,13 @@ jobs:
 
               echo '===== FIXING PERMISSIONS ====='
 
-              find /home/invoices.ffsdgroup.com/public_html \
+              DEPLOY_PATH='/home/invoices.ffsdgroup.com/dist'
+
+              find \"\$DEPLOY_PATH\" \
                 -type d \
                 -exec chmod 755 {} \;
 
-              find /home/invoices.ffsdgroup.com/public_html \
+              find \"\$DEPLOY_PATH\" \
                 -type f \
                 -exec chmod 644 {} \;
 
@@ -241,8 +246,8 @@ jobs:
             maypevcf@${{ secrets.SERVER_IP }} "
               echo '===== SERVER ROLLBACK ====='
 
-              BACKUP='/home/invoices.ffsdgroup.com/public_html_backup'
-              CURRENT='/home/invoices.ffsdgroup.com/public_html'
+              BACKUP='/home/invoices.ffsdgroup.com/dist_backup'
+              CURRENT='/home/invoices.ffsdgroup.com/dist'
 
               if [ -d \"\$BACKUP\" ]; then
 
