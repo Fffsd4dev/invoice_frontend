@@ -207,7 +207,7 @@ jobs:
           REMOTE_HOST: ${{ secrets.SERVER_IP }}
           REMOTE_USER: maypevcf
           REMOTE_PORT: 21098
-          TARGET: "/home/maypevcf/invoices.ffsdgroup.com/"
+          TARGET: "/home/maypevcf/invoices.ffsdgroup.com/dist"
           SOURCE: "dist/"
           ARGS: "-rlDzvc --delete"
           SCRIPT_BEFORE: |
@@ -232,7 +232,7 @@ jobs:
 
               echo '===== VERIFY DEPLOYMENT ====='
 
-              DEPLOY_PATH='/home/maypevcf/invoices.ffsdgroup.com'
+              DEPLOY_PATH='/home/maypevcf/invoices.ffsdgroup.com/dist'
 
               if [ ! -f \"\$DEPLOY_PATH/index.html\" ]; then
                 echo 'ERROR: index.html not found.'
@@ -264,7 +264,7 @@ jobs:
 
               echo '===== FIXING PERMISSIONS ====='
 
-              DEPLOY_PATH='/home/maypevcf/invoices.ffsdgroup.com'
+              DEPLOY_PATH='/home/maypevcf/invoices.ffsdgroup.com/dist'
 
               find \"\$DEPLOY_PATH\" \
                 -type d \
@@ -297,7 +297,7 @@ jobs:
               echo '===== SERVER ROLLBACK ====='
 
               BACKUP='/home/maypevcf/invoices.ffsdgroup.com_backup'
-              CURRENT='/home/maypevcf/invoices.ffsdgroup.com'
+              CURRENT='/home/maypevcf/invoices.ffsdgroup.com/dist'
 
               if [ -d \"\$BACKUP\" ]; then
 
