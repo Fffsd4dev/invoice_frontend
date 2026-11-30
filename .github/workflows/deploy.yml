@@ -1,4 +1,4 @@
-```yaml
+
 name: Deploy Frontend
 
 on:
@@ -305,4 +305,3 @@ jobs:
             echo "======================================"
             exit 1
           fi
-```
